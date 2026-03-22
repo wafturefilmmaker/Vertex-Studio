@@ -1,0 +1,27 @@
+{
+  "name": "vertex-studio",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wafturefilmmaker/Vertex-Studio.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/wafturefilmmaker/Vertex-Studio/issues"
+  },
+  "homepage": "https://github.com/wafturefilmmaker/Vertex-Studio#readme",
+  "dependencies": {
+    "monaco-editor": "^0.55.1"
+  },
+  "devDependencies": {
+    "electron": "^41.0.3"
+  }
+}
