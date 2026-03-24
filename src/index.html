@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vertex Studio</title>
+    <link rel="stylesheet" href="../node_modules/xterm/css/xterm.css" />
+    <script src="../node_modules/xterm/lib/xterm.js"></script>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --sidebar-bg: #010409;
+            --editor-bg: #0d1117;
+            --text-color: #c9d1d9;
+            --text-dim: #8b949e;
+            --accent-color: #6C63FF; /* Professional Purple */
+            --accent-gradient: linear-gradient(135deg, #6C63FF, #FF00E5);
+            --border-color: #30363d;
+            --status-bar-gradient: linear-gradient(90deg, #624AF2, #00D1FF); /* Kept from original, adjust if needed */
+        }
+
+        /* --- THEMES --- */
+        body.midnight-blue {
+            --bg-color: #0a192f;
+            --sidebar-bg: #020c1b;
+            --editor-bg: #0a192f;
+            --accent-color: #64ffda;
+            --accent-gradient: linear-gradient(135deg, #64ffda, #48b1bf);
+            --border-color: #112240;
+        }
+
+        body.neon-vibe {
+            --bg-color: #000000;
+            --sidebar-bg: #050505;
+            --editor-bg: #000000;
+            --accent-color: #00ff41;
+            --accent-gradient: linear-gradient(135deg, #00ff41, #bc13fe);
+            --border-color: #1a1a1a;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .title-bar {
+            height: 35px;
+            background: #0D1117;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 12px;
+            border-bottom: 1px solid #30363d;
+            -webkit-app-region: drag;
+            color: var(--text-color);
+        }
+
+        .menu-item {
+            padding: 0 10px;
+            cursor: pointer;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            -webkit-app-region: no-drag;
+            transition: background 0.2s;
+        }
+
+        .extension-detail {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-color); z-index: 100; padding: 40px;
+            display: none; overflow-y: auto;
+        }
+        .extension-detail.show { display: block; }
+        .ext-header { display: flex; gap: 30px; align-items: flex-start; margin-bottom: 40px; }
+        .ext-header img { width: 120px; height: 120px; border-radius: 12px; }
+        .ext-header-info h1 { font-size: 28px; margin: 0 0 10px 0; }
+        .ext-header-info p { color: var(--text-dim); margin: 0; }
+        .ext-badges { display: flex; gap: 10px; margin: 15px 0; }
+        .badge { background: #21262d; padding: 4px 8px; border-radius: 4px; font-size: 11px; color: var(--accent-color); font-weight: 600; }
+        .ext-tabs { display: flex; gap: 25px; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
+        .ext-tab { padding-bottom: 8px; font-size: 14px; color: var(--text-dim); cursor: pointer; border-bottom: 2px solid transparent; }
+        .ext-tab.active { color: white; border-bottom-color: var(--accent-color); }
+        .ext-readme { font-size: 14px; line-height: 1.6; color: var(--text-color); }
+        .ext-detail-container { display: flex; gap: 40px; }
+        .ext-main { flex: 1; max-width: 800px; }
+        .ext-aside { width: 250px; flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 20px; }
+        .ext-stat-header { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 5px; }
+        .ext-stat-item { margin-bottom: 20px; }
+        .ext-stat-label { font-size: 12px; font-weight: 600; color: white; display: block; margin-bottom: 4px; }
+        .ext-stat-value { font-size: 12px; color: var(--text-dim); display: block; }
+        .ext-readme h2 { color: white; font-size: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin: 30px 0 15px 0; }
+        .ext-readme ul { padding-left: 20px; }
+        .ext-readme li { margin-bottom: 8px; }
+
+        .window-controls {
+            margin-left: auto;
+            display: flex;
+            height: 100%;
+            -webkit-app-region: no-drag;
+        }
+
+        .control-btn {
+            width: 45px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-color);
+        }
+
+        .control-btn svg {
+            width: 10px;
+            height: 10px;
+            stroke: currentColor;
+            stroke-width: 1.2;
+        }
+
+        .control-btn:hover { background: rgba(255, 255, 255, 0.08); }
+        .control-btn.close:hover { background: #ff4545; color: white; }
+        .control-btn.close:hover svg { stroke: white; }
+
+        .module-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 12px;
+            transition: border-color 0.2s;
+        }
+
+        .module-card:hover { border-color: #6C63FF; }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Activity Bar (New) */
+        .activity-bar {
+            width: 50px;
+            background: #010409;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 15px;
+            gap: 20px;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .activity-icon {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            color: var(--text-dim);
+            opacity: 0.7;
+            transition: all 0.2s;
+        }
+
+        .activity-icon.active {
+            opacity: 1;
+            filter: drop-shadow(0 0 5px #6C63FF);
+            color: #00D9FF;
+            border-left: 2px solid #6C63FF;
+        }
+
+        /* Sidebars */
+        .sidebar {
+            width: 300px;
+            background: var(--sidebar-bg);
+            backdrop-filter: blur(10px); /* Glassmorphism */
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .sidebar-header {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 700;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Dropdown Menu Styles */
+        .dropdown-menu {
+            position: absolute;
+            background: #161b22;
+            border: 1px solid #30363d;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            border-radius: 6px;
+            padding: 5px 0;
+            min-width: 250px;
+            z-index: 1000;
+            display: none;
+            -webkit-app-region: no-drag;
+            top: 35px;
+        }
+
+        .menu-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 20px;
+            font-size: 12px;
+            cursor: pointer;
+            color: #c9d1d9;
+        }
+
+        .menu-row:hover {
+            background: #21262d;
+            color: white;
+        }
+
+        .menu-row .shortcut {
+            color: #8b949e;
+            font-size: 11px;
+            margin-left: 20px;
+        }
+
+        .menu-divider {
+            height: 1px;
+            background: #30363d;
+            margin: 5px 0;
+        }
+
+        /* Splash Screen */
+        .splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0D1117;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s cubic-bezier(0.4, 0, 0.2, 1), visibility 1s;
+        }
+
+        .splash-logo {
+            width: 120px;
+            height: 120px;
+            margin-bottom: 30px;
+            animation: logo-entrance 1.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            object-fit: contain;
+            filter: drop-shadow(0 0 20px rgba(108, 99, 255, 0.5));
+        }
+
+        .splash-text {
+            font-size: 28px;
+            letter-spacing: 8px;
+            font-weight: 800;
+            background: var(--accent-gradient);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: text-reveal 1s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards;
+        }
+
+        /* Notifications (Restored) */
+        .notification-toast {
+            position: absolute;
+            bottom: 40px;
+            right: 20px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 12px 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+            display: none;
+            z-index: 2000;
+            max-width: 300px;
+            animation: slideIn 0.3s ease-out;
+            color: #c9d1d9;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .splash-loader {
+            margin-top: 40px;
+            width: 200px;
+            height: 2px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 2px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .splash-loader-bar {
+            width: 40%;
+            height: 100%;
+            background: var(--accent-gradient);
+            position: absolute;
+            animation: loader-slide 2s infinite ease-in-out;
+        }
+
+        @keyframes logo-entrance {
+            0% { transform: scale(0.5); opacity: 0; rotate: -15deg; }
+            100% { transform: scale(1); opacity: 1; rotate: 0deg; }
+        }
+
+        @keyframes text-reveal {
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        @keyframes loader-slide {
+            0% { left: -40%; }
+            100% { left: 100%; }
+        }
+
+        .pulse-bg {
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(108, 99, 255, 0.1) 0%, transparent 70%);
+            animation: pulse-ring 4s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        @keyframes pulse-ring {
+            0%, 100% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(1.5); opacity: 0.6; }
+        }
+
+        .notification-btn {
+            background: var(--accent-gradient);
+            border: none;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            margin-top: 10px;
+            font-weight: 600;
+        }
+        #ai-sidebar {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            line-height: 1.5;
+            max-width: 85%;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            background: rgba(108, 99, 255, 0.15);
+            border: 1px solid rgba(108, 99, 255, 0.3);
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+
+        .message.ai {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+        }
+
+        .chat-input-area {
+            padding: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .input-wrapper {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            display: flex;
+            padding: 5px;
+            transition: border-color 0.2s;
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--accent-color);
+        }
+
+        input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 8px 10px;
+            outline: none;
+            font-size: 13px;
+        }
+
+        button#sendBtn {
+            background: var(--accent-gradient);
+            border: none;
+            color: white;
+            border-radius: 4px;
+            padding: 5px 12px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+
+        button#sendBtn:hover {
+            transform: scale(1.05);
+        }
+
+        /* Editor Area */
+        .center-stack {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #editor-container {
+            flex: 1;
+            min-height: 0;
+            background: var(--editor-bg);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #monaco-host {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+        }
+
+        /* Terminal Panel */
+        .terminal-panel {
+            height: 300px;
+            min-height: 0;
+            flex-shrink: 0;
+            background: #010409;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: height 0.05s linear;
+            position: relative; /* For resizer positioning */
+        }
+
+        #terminal-resizer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            cursor: ns-resize;
+            background: transparent;
+            z-index: 100;
+            transition: background 0.2s;
+        }
+
+        #terminal-resizer:hover {
+            background: var(--accent-color);
+            opacity: 0.5;
+        }
+
+        .terminal-header {
+            padding: 5px 15px;
+            background: #090c10;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #terminal-container {
+            flex: 1;
+            padding: 5px 10px 10px 10px; /* Added bottom padding for visibility */
+            overflow: hidden;
+            font-family: 'Fira Code', monospace;
+            position: relative;
+        }
+
+        /* Tabs System */
+        #tabs-bar {
+            display: flex;
+            height: 35px;
+            background: rgba(1, 4, 9, 0.5);
+            border-bottom: 1px solid var(--border-color);
+            overflow-x: auto;
+            overflow-y: hidden;
+            align-items: center;
+            padding: 0 10px;
+            gap: 2px;
+            scrollbar-width: none;
+        }
+        #tabs-bar::-webkit-scrollbar { display: none; }
+        
+        .tab {
+            display: flex; align-items: center;
+            padding: 0 12px; height: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 11px; color: var(--text-dim);
+            cursor: pointer; transition: background 0.2s, color 0.2s;
+            white-space: nowrap; user-select: none;
+            position: relative;
+        }
+        .tab.active {
+            background: rgba(255, 255, 255, 0.08);
+            color: white;
+            border-top: 1px solid var(--accent-color);
+        }
+        .tab:hover { background: rgba(255, 255, 255, 0.06); }
+        .tab-close {
+            margin-left: 8px; font-size: 12px;
+            opacity: 0.5; transition: opacity 0.2s;
+        }
+        .tab-close:hover { opacity: 1; color: #ff4444; }
+
+        /* Context Menu */
+        #context-menu {
+            position: fixed; display: none;
+            width: 160px; background: rgba(20, 20, 25, 0.95);
+            backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 9999; padding: 5px 0;
+        }
+        #notification {
+            position: fixed; display: none; bottom: 30px; right: 30px;
+            width: 320px; background: rgba(13, 17, 23, 0.95);
+            backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px; padding: 20px; z-index: 10000;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.6);
+            transform: translateY(20px); opacity: 0;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+        }
+        #notification.show { display: block; transform: translateY(0); opacity: 1; }
+        #notif-text { display: block; font-size: 13px; color: var(--text-dim); line-height: 1.5; margin-bottom: 15px; }
+        #notif-btn { 
+            width: 100%; padding: 10px; border: none; border-radius: 6px;
+            background: var(--accent-gradient); color: white; font-weight: 600;
+            cursor: pointer; transition: filter 0.2s;
+        }
+        #notif-btn:hover { filter: brightness(1.2); }
+        .notif-close { position: absolute; top: 12px; right: 12px; cursor: pointer; color: var(--text-dim); font-size: 12px; }
+        .notif-close:hover { color: white; }
+
+        #search-results {
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .search-result-item {
+            padding: 8px; border-radius: 4px; background: rgba(255,255,255,0.03);
+            border: 1px solid transparent; cursor: pointer; transition: 0.2s;
+        }
+        .search-result-item:hover { border-color: var(--accent-color); background: rgba(255,255,255,0.05); }
+        .search-file-path { font-weight: 700; color: var(--accent-color); font-size: 11px; margin-bottom: 4px; display: block; }
+        .search-match-text { color: var(--text-dim); line-height: 1.4; word-break: break-all; }
+        .search-match-highlight { background: rgba(108, 99, 255, 0.3); color: white; padding: 0 2px; border-radius: 2px; }
+
+        #settings-modal {
+            position: fixed; display: none; top: 50%; left: 50%;
+            transform: translate(-50%, -40%) scale(0.95);
+            width: 500px; max-width: 90%; background: rgba(13, 17, 23, 0.95);
+            backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px; padding: 30px; z-index: 11000;
+            box-shadow: 0 30px 100px rgba(0,0,0,0.8);
+            opacity: 0; transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.3s;
+        }
+        #settings-modal.show { display: block; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        .settings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .settings-header h2 { font-size: 18px; margin: 0; background: var(--accent-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+        .settings-section { margin-bottom: 20px; }
+        .settings-section label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+        .settings-input { 
+            width: 100%; background: #0D1117; border: 1px solid #30363d; 
+            color: white; padding: 10px; border-radius: 6px; font-size: 13px;
+        }
+        .settings-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+
+        /* Extensions List Style (Modules) */
+        .extension-item {
+            display: flex; gap: 12px; padding: 10px 12px; border-radius: 8px;
+            cursor: pointer; transition: background 0.2s; margin-bottom: 4px;
+            align-items: center;
+        }
+        .extension-item:hover { background: rgba(255, 255, 255, 0.05); }
+        .ext-icon { 
+            width: 40px; height: 40px; background: rgba(255, 255, 255, 0.08); 
+            border-radius: 8px; display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; overflow: hidden;
+        }
+        .ext-icon img, .ext-icon svg { width: 26px; height: 26px; object-fit: contain; }
+        .ext-info h4 { font-size: 13px; margin: 0 0 4px 0; color: #fff; }
+        .ext-info p { font-size: 11px; margin: 0; color: var(--text-dim); line-height: 1.4; }
+        .ext-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .btn-ext { 
+            padding: 4px 12px; font-size: 11px; border-radius: 4px; 
+            border: 1px solid #30363d; background: transparent; color: var(--text-dim);
+            cursor: pointer; transition: 0.2s;
+        }
+        .btn-ext:hover { border-color: var(--accent-color); color: white; }
+        .btn-ext.primary { background: var(--accent-gradient); border: none; color: white; }
+
+        #loading-editor {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--text-dim);
+        }
+
+        /* Status Bar */
+        .status-bar {
+            height: 25px;
+            background: var(--status-bar-gradient);
+            background-size: 200% 200%;
+            animation: gradientMove 5s ease infinite;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            font-size: 11px;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.3);
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .status-left, .status-right {
+            display: flex;
+            gap: 15px;
+        }
+
+        /* File Explorer (New) */
+        #file-explorer {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .file-item {
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 13px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-dim);
+        }
+
+        .file-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 5px; border: 2px solid transparent; background-clip: content-box; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); border: 2px solid transparent; background-clip: content-box; }
+
+        .file-item.active {
+            background: rgba(98, 74, 242, 0.15);
+            color: white;
+            border-left: 2px solid var(--accent-color);
+        }
+
+        #run-btn-main {
+            display: flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px;
+            background: var(--accent-gradient);
+            border: none; border-radius: 50%;
+            cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 0 10px rgba(98, 74, 242, 0.3);
+        }
+        #run-btn-main:hover { transform: scale(1.1); box-shadow: 0 0 15px rgba(98, 74, 242, 0.5); }
+        #run-btn-main:active { transform: scale(0.95); }
+    </style>
+</head>
+    <!-- Splash Screen Intro -->
+    <div id="splash" class="splash-screen">
+        <!-- Pulse effect removed for low-end PC optimization -->
+        <img src="logo.png" class="splash-logo">
+        <div class="splash-text">VERTEX STUDIO</div>
+        <div class="splash-loader">
+            <div class="splash-loader-bar"></div>
+        </div>
+    </div>
+
+    <div class="title-bar">
+        <div style="display: flex; align-items: center; -webkit-app-region: no-drag; padding-left: 5px;">
+            <img src="logo.png" style="width: 18px; height: 18px; margin-right: 10px; object-fit: contain;">
+            <div class="menu-item" id="menu-file" onclick="toggleMenu('file-menu')">File</div>
+            <div class="menu-item" id="menu-edit" onclick="toggleMenu('edit-menu')">Edit</div>
+            <div class="menu-item" id="menu-selection" onclick="toggleMenu('selection-menu')">Selection</div>
+            <div class="menu-item" id="menu-view" onclick="toggleMenu('view-menu')">View</div>
+            <div class="menu-item" id="menu-go" onclick="toggleMenu('go-menu')">Go</div>
+            <div class="menu-item" id="menu-run" onclick="toggleMenu('run-menu')">Run</div>
+            <div class="menu-item" id="menu-terminal" onclick="toggleTerminal()">Terminal</div>
+            <div class="menu-item" id="menu-help" onclick="toggleMenu('help-menu')">Help</div>
+        </div>
+        
+        <!-- Dropdown Menus -->
+        <!-- File Menu -->
+        <div id="file-menu" class="dropdown-menu" style="left: 30px;">
+            <div class="menu-row" id="menu-file-new-text-file" onclick="ipcRenderer.emit('menu-action', null, 'new-file'); toggleMenu('file-menu')"><span>New Text File</span><span class="shortcut">Ctrl+N</span></div>
+            <div class="menu-divider"></div>
+            <div class="menu-row" id="menu-file-open-file" onclick="openFile(); toggleMenu('file-menu')"><span>Open File...</span><span class="shortcut">Ctrl+O</span></div>
+            <div class="menu-divider"></div>
+            <div class="menu-row" id="menu-file-save" onclick="saveFile(); toggleMenu('file-menu')"><span>Save</span><span class="shortcut">Ctrl+S</span></div>
+            <div class="menu-divider"></div>
+            <div class="menu-row" id="menu-file-exit" onclick="ipcRenderer.send('window-close')"><span>Exit</span></div>
+        </div>
+
+        <!-- Edit Menu -->
+        <div id="edit-menu" class="dropdown-menu" style="left: 65px;">
+            <div class="menu-row" id="menu-edit-undo" onclick="editor.trigger('keyboard', 'undo', {})"><span>Undo</span><span class="shortcut">Ctrl+Z</span></div>
+            <div class="menu-row" id="menu-edit-redo" onclick="editor.trigger('keyboard', 'redo', {})"><span>Redo</span><span class="shortcut">Ctrl+Y</span></div>
+            <div class="menu-divider"></div>
+            <div class="menu-row" id="menu-edit-cut" onclick="editor.focus(); document.execCommand('cut')"><span>Cut</span><span class="shortcut">Ctrl+X</span></div>
+            <div class="menu-row" id="menu-edit-copy" onclick="editor.focus(); document.execCommand('copy')"><span>Copy</span><span class="shortcut">Ctrl+C</span></div>
+            <div class="menu-row" id="menu-edit-paste" onclick="editor.focus(); document.execCommand('paste')"><span>Paste</span><span class="shortcut">Ctrl+V</span></div>
+        </div>
+
+        <!-- Selection Menu -->
+        <div id="selection-menu" class="dropdown-menu" style="left: 105px;">
+            <div class="menu-row" id="menu-selection-select-all"><span>Select All</span><span class="shortcut">Ctrl+A</span></div>
+        </div>
+
+        <!-- View Menu -->
+        <div id="view-menu" class="dropdown-menu" style="left: 165px;">
+            <div class="menu-row" id="menu-view-toggle-terminal" onclick="toggleTerminal()"><span>Toggle Terminal</span><span class="shortcut">Ctrl+`</span></div>
+            <div class="menu-row" id="menu-view-explorer" onclick="switchSidebar('explorer')"><span>Explorer</span><span class="shortcut">Ctrl+Shift+E</span></div>
+        </div>
+
+        <!-- Run Menu -->
+        <div id="run-menu" class="dropdown-menu" style="left: 235px;">
+            <div class="menu-row" id="menu-run-auto-detect" onclick="runFile()"><span>Run Auto-Detect</span><span class="shortcut">F5</span></div>
+            <div class="menu-divider"></div>
+            <div class="menu-row" id="menu-run-python" onclick="runPython()"><span>Run Python</span></div>
+            <div class="menu-row" id="menu-run-node" onclick="runNode()"><span>Run Node.js / JS</span></div>
+            <div class="menu-row" id="menu-run-java" onclick="runJava()"><span>Run Java</span></div>
+            <div class="menu-divider"></div>
+            <div class="menu-row" id="menu-run-toggle-terminal" onclick="toggleTerminal()"><span>Toggle Terminal</span></div>
+        </div>
+
+        <!-- Help Menu -->
+        <div id="help-menu" class="dropdown-menu" style="left: 320px;">
+            <div class="menu-row" id="menu-help-welcome"><span>Welcome</span></div>
+            <div class="menu-row" id="menu-help-about" onclick="alert('Vertex Studio v1.2.0\nProfessional Integrated Development Environment\n\nFixes by Antigravity')"><span>About</span></div>
+        </div>
+
+        <div style="flex-grow: 1; text-align: center; color: var(--text-dim); font-size: 12px; pointer-events: none;">
+            Vertex Studio - <span id="window-title">New Project</span>
+        </div>
+        <div class="window-controls">
+            <div class="control-btn" onclick="ipcRenderer.send('window-min')" title="Minimize">
+                <svg viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+            </div>
+            <div class="control-btn" onclick="ipcRenderer.send('window-max')" title="Maximize">
+                <svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" fill="none"/></svg>
+            </div>
+            <div class="control-btn close" onclick="ipcRenderer.send('window-close')" title="Close">
+                <svg viewBox="0 0 12 12"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- New Activity Bar -->
+        <div class="activity-bar">
+            <div class="activity-icon active" id="icon-explorer" onclick="switchSidebar('explorer')" title="Explorer">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 7a2 2 0 0 1 2-2h3.172a2 2 0 0 1 1.414.586L11 7h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+                </svg>
+            </div>
+            <!-- Search -->
+            <div class="activity-icon" id="icon-search" onclick="switchSidebar('search')" title="Search (Ctrl+Shift+F)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+            </div>
+            <!-- AI Assistant -->
+            <div class="activity-icon" title="AI Assistant" onclick="switchSidebar('ai')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a4 4 0 0 1 4 4v1h1a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4z"/>
+                    <circle cx="9" cy="13" r="1" fill="currentColor"/>
+                    <circle cx="15" cy="13" r="1" fill="currentColor"/>
+                    <path d="M9 17c.833.667 1.667 1 3 1s2.167-.333 3-1"/>
+                    <path d="M8 7V6a4 4 0 0 1 8 0v1"/>
+                </svg>
+            </div>
+            <!-- Modules -->
+            <div class="activity-icon" title="Modules" onclick="switchSidebar('modules')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="8" height="8" rx="1.5"/>
+                    <rect x="13" y="3" width="8" height="8" rx="1.5"/>
+                    <rect x="3" y="13" width="8" height="8" rx="1.5"/>
+                    <rect x="13" y="13" width="8" height="8" rx="1.5"/>
+                </svg>
+            </div>
+            <!-- Terminal -->
+            <div class="activity-icon" title="Terminal" onclick="toggleTerminal()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2"/>
+                    <polyline points="7 9 10 12 7 15"/>
+                    <line x1="13" y1="15" x2="17" y2="15"/>
+                </svg>
+            </div>
+            <div style="flex: 1;"></div>
+            <div class="activity-icon" id="btn-settings" onclick="toggleSettings()" title="Settings">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- Sidebar Section -->
+        <div class="sidebar">
+            <!-- Explorer Sidebar -->
+            <div id="explorer-sidebar">
+                <div class="sidebar-header">
+                    <span id="header-explorer">Explorer</span>
+                    <div style="display: flex; gap: 8px;">
+                        <button onclick="openFolder()" title="Open Folder" style="background:transparent; border:none; color:var(--text-dim); cursor:pointer; display:flex; align-items:center;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                                <line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/>
+                            </svg>
+                        </button>
+                        <button onclick="toggleSidebar(false)" style="background:transparent; border:none; color:var(--text-dim); cursor:pointer; display:flex; align-items:center;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div id="file-explorer">
+                    <!-- Files will be loaded dynamically -->
+                </div>
+            </div>
+
+            <!-- Search Sidebar -->
+            <div id="search-sidebar" style="display: none; height: 100%; flex-direction: column; overflow: hidden;">
+                <div class="sidebar-header">
+                    <span>SEARCH</span>
+                    <button onclick="toggleSidebar(false)" style="background:transparent; border:none; color:var(--text-dim); cursor:pointer;">✕</button>
+                </div>
+                <div class="sidebar-content" style="padding: 15px;">
+                    <div class="input-wrapper" style="margin-bottom: 20px;">
+                        <input type="text" id="search-input" placeholder="Search in files..." onkeyup="if(event.key==='Enter') performGlobalSearch()">
+                        <button onclick="performGlobalSearch()" style="background:transparent; border:none; color:var(--accent-color); cursor:pointer; padding:5px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        </button>
+                    </div>
+                    <div id="search-results" style="font-size: 11px; display: flex; flex-direction: column; gap: 8px;">
+                        <p style="color:var(--text-dim); text-align:center; margin-top:50px;">Results will appear here...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Sidebar -->
+            <div id="ai-sidebar" style="display: none; height: 100%; flex-direction: column; overflow: hidden;">
+                <div class="sidebar-header">
+                    <span id="header-ai">AI Assistant</span>
+                    <button onclick="toggleSidebar(false)" style="background:transparent; border:none; color:var(--text-dim); cursor:pointer; display:flex; align-items:center;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="chat-content" id="chat-content">
+                    <div class="empty-state" id="empty-state">
+                        <div class="icon-large">💬</div>
+                        <p id="ai-empty-state-text">AI Assistant is ready.</p>
+                    </div>
+                    <div class="chat-messages" id="chat-messages"></div>
+                </div>
+
+                <div class="chat-input-area">
+                    <div class="input-wrapper">
+                        <input type="text" id="userInput" placeholder="Ask AI anything..." autocomplete="off">
+                        <button id="sendBtn">Send</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modules Sidebar Section -->
+            <div id="modules-sidebar" style="display: none; height: 100%; flex-direction: column; overflow: hidden;">
+                <div class="sidebar-header">
+                    <span id="header-extensions">Vertex Add-ons</span>
+                    <button onclick="toggleSidebar(false)" style="background:transparent; border:none; color:var(--text-dim); cursor:pointer;">✕</button>
+                </div>
+                <div id="modules-sidebar-list" class="sidebar-content" style="padding: 10px;">
+                    <!-- Extensions are rendered statically from extInfos -->
+                    <div style="text-align:center; padding:20px; color:var(--text-dim); font-size:11px;">Loading local add-ons...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Section (Editor + Terminal) - VS CODE STYLE LAYOUT -->
+        <div class="center-stack">
+            <!-- 1. Tabs Bar (On top of everything in the central area) -->
+            <div id="tabs-bar"></div>
+
+            <!-- 2. Editor Toolbar (Below tabs) -->
+            <div id="editor-toolbar" style="
+                display: flex; align-items: center; justify-content: space-between;
+                background: #090c10; border-bottom: 1px solid var(--border-color);
+                padding: 4px 15px; height: 35px; flex-shrink: 0;
+            ">
+                <span id="toolbar-filename" style="font-size: 11px; color: var(--text-dim); font-weight: 500;">No file open</span>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button id="run-btn-main" onclick="runFile()" title="Çalıştır (F5)" style="background:var(--accent-gradient); border:none; border-radius:4px; padding:4px 10px; cursor:pointer; display:flex; align-items:center;">
+                        <svg width="10" height="12" viewBox="0 0 10 12" fill="white"><path d="M0 0L10 6L0 12Z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Main Editor Area (Flex: 1 to fill available space) -->
+            <div id="editor-container">
+                <!-- Transition/Loading Overlays -->
+                <div id="loading-editor">Loading editor...</div>
+                
+                <!-- Extension Detail View Layer (absolute inside container) -->
+                <div id="extension-detail-view" class="extension-detail"></div>
+
+                <!-- Monaco Surface -->
+                <div id="monaco-host" style="width: 100%; height: 100%;"></div>
+            </div>
+
+            <!-- 4. Terminal Panel (Docked at bottom) -->
+            <div class="terminal-panel" id="terminal-panel" data-term-visible="true">
+                <div id="terminal-resizer"></div>
+                <div class="terminal-header">
+                    <span>Terminal</span>
+                    <div style="display: flex; gap: 12px; align-items: center;">
+                        <button onclick="clearTerminal()" style="background:transparent; border:none; color:var(--text-dim); cursor:pointer; display:flex; align-items:center;" title="Temizle">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.79"/>
+                            </svg>
+                        </button>
+                        <button onclick="toggleTerminal(false)" style="background:transparent; border:none; color:var(--text-dim); cursor:pointer; display:flex; align-items:center;" title="Kapat">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div id="terminal-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-left">
+            <span id="git-status" style="display: flex; align-items: center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px;"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 01-9 9"/></svg>main</span>
+            <span id="file-path">Vertex Studio</span>
+        </div>
+        <div class="status-right">
+            <span id="editor-info">Ln 1, Col 1</span>
+            <span id="encoding-status">UTF-8</span>
+            <span id="active-lang">v1.2.0</span>
+        </div>
+    </div>
+
+    <!-- New floating notifications system -->
+    <div id="notification">
+        <div class="notif-close" onclick="hideNotification()">✕</div>
+        <span id="notif-text"></span>
+        <button id="notif-btn"></button>
+    </div>
+
+    <div id="settings-modal">
+        <div class="settings-header">
+            <h2 id="settings-title">IDE Settings</h2>
+            <div class="notif-close" onclick="toggleSettings(false)" style="position: static;">✕</div>
+        </div>
+        
+        <div class="settings-section">
+            <label id="lbl-ai-model">AI MODEL (OLLAMA)</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="setting-ai-model" class="settings-input" placeholder="e.g. llama3">
+                <button onclick="pullModel()" class="btn-ext primary" style="width: 100px;">Pull</button>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div class="settings-section">
+                <label id="lbl-editor-font">EDITOR FONT SIZE</label>
+                <input type="number" id="setting-editor-font" class="settings-input" value="14">
+            </div>
+            <div class="settings-section">
+                <label id="lbl-terminal-font">TERMINAL FONT SIZE</label>
+                <input type="number" id="setting-terminal-font" class="settings-input" value="13">
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div class="settings-section">
+                <label id="lbl-theme">THEME</label>
+                <select id="setting-theme" class="settings-input">
+                    <option value="deep-dark">Deep Dark (Default)</option>
+                    <option value="midnight-blue">Midnight Blue</option>
+                    <option value="neon-vibe">Neon Vibe</option>
+                </select>
+            </div>
+            <div class="settings-section">
+                <label id="lbl-lang">LANGUAGE</label>
+                <select id="setting-lang" class="settings-input">
+                    <option value="tr">Türkçe</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button id="btn-save-settings" onclick="saveConfig()" class="btn-ext primary" style="flex: 1; height: 40px; font-weight: 600;">SAVE SETTINGS</button>
+            <button id="btn-cancel-settings" onclick="toggleSettings(false)" class="btn-ext" style="flex: 1; height: 40px;">CANCEL</button>
+        </div>
+    </div>
+
+    <!-- Context Menu -->
+    <div id="context-menu"></div>
+
+    <!-- Monaco Editor Loaders -->
+    <script>
+        // Node integration açık olduğu için require kullanabiliriz
+        // Global erişim için window'a bağla
+        window.path = require('path');
+        const amdLoader = require('../node_modules/monaco-editor/min/vs/loader.js');
+        window.amdRequire = amdLoader.require;
+
+        function uriFromPath(_path) {
+            var pathName = path.resolve(_path).replace(/\\/g, '/');
+            if (pathName.length > 0 && pathName[0] !== '/') {
+                pathName = '/' + pathName;
+            }
+            return encodeURI('file://' + pathName);
+        }
+
+        amdRequire.config({
+            baseUrl: uriFromPath(path.join(__dirname, '../node_modules/monaco-editor/min'))
+        });
+
+        // Monaco'yu renderer.js içinde başlatacağız
+    </script>
+    <script src="renderer.js"></script>
+</body>
+</html>
