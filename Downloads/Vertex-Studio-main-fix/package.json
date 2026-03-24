@@ -1,0 +1,31 @@
+{
+  "name": "vertex-studio",
+  "version": "1.0.0",
+  "description": "Vertex Studio Electron Application",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --remote-debugging-port=9222",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wafturefilmmaker/Vertex-Studio.git"
+  },
+  "keywords": [
+    "electron",
+    "studio",
+    "monaco"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "monaco-editor": "^0.55.1",
+    "ollama": "^0.6.3",
+    "xterm": "^5.3.0"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0"
+  }
+}
